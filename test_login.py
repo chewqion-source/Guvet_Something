@@ -12,6 +12,7 @@ c = app.test_client()
 assert c.get("/").location == "/login"
 assert c.get("/index.html").status_code == 404
 assert c.post("/login").status_code == 403
+assert app.test_client().head("/login").status_code == 200
 r = c.get("/login")
 assert "Secure" in r.headers["Set-Cookie"] and "HttpOnly" in r.headers["Set-Cookie"]
 with c.session_transaction() as s:

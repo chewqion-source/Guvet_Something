@@ -41,7 +41,7 @@ def home():
 
 @app.route("/login", methods=["GET", "POST"])
 def login():
-    if request.method == "GET":
+    if request.method in ("GET", "HEAD"):
         session.setdefault("csrf", secrets.token_urlsafe())
         return render_template("login.html")
     valid = check_password_hash(password_hash, request.form.get("password", ""))
