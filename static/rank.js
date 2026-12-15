@@ -31,28 +31,28 @@ function readRows(doc, strings) {
   });
 }
 
-function section(rows, label, key, metrics) {
-  const values = row => [...row.cells.values()];
-  const title = row => values(row).find(c => clean(c.value).includes(label + ":"));
-  const start = rows.findIndex(title);
-  if (start < 0) fail("首张工作表缺少「" + label + "：」标题。");
-  const heading = title(rows[start]);
-  const header = rows.findIndex((row, i) => i > start && values(row).some(c => clean(c.value) === key));
-  if (header < 0) fail("找不到表头「" + key + "」。");
+function section(rows, header, end, heading, key, style) {
+  const scene = key !== "内容类型";
+  const label = key + "表现";
+  const metrics = scene ? ["GMV","ROI","I+TI","CPTI"] : ["GMV","ROI"];
   const columns = [...rows[header].cells].map(([col, c]) => [col, clean(c.value)]);
   const keyCol = columns.find(([, name]) => name === key)[0];
+  const spuCol = columns.find(([, name]) => name === "SPU")?.[0];
   const cols = metrics.map(metric => {
     const found = columns.find(([, name]) => name === "淘宝星河" + metric)
       ?? columns.find(([, name]) => name === metric);
     if (!found) fail(label + "缺少 " + metric + " 列。");
     return found[0];
   });
-  const items = [];
-  for (const row of rows.slice(header + 1)) {
-    if (values(row).some(c => /^(?:[①-⑳]|\d+[.、]?)?.{0,12}表现[:：]/.test(c.value))) break;
+  const buckets = new Map();
+  let spu = "";
+  for (const row of rows.slice(header+1, end)) {
     const name = row.cells.get(keyCol)?.value;
+    const product = row.cells.get(spuCol)?.value;
+    if (/^(合计|总计|小计|汇总)$/.test(name || product)) continue;
+    if (product) spu = product;
     if (!name) continue;
-    if (/^(合计|总计|小计|汇总)$/.test(name)) break;
+    if (spuCol && !spu) fail("第" + row.num + "行缺少 SPU。");
     const nums = cols.map((col, i) => {
       const raw = row.cells.get(col)?.value.replace(/[,¥￥\s]/g, "") || "";
       const num = raw.endsWith("%") ? Number(raw.slice(0,-1))/100 : Number(raw);
@@ -60,32 +60,92 @@ function section(rows, label, key, metrics) {
         fail(col + row.num + " 的 " + metrics[i] + " 无有效数值，请检查数据或在 Excel 中重算并保存。");
       return num;
     });
-    items.push({name, nums, row});
+    if (!buckets.has(spu)) buckets.set(spu, []);
+    buckets.get(spu).push({name, nums, row});
   }
-  if (!items.length) fail(label + "没有可排序的数据。");
-  const bases = metrics.map((metric, i) => {
-    const data = items.map(item => item.nums[i]);
-    return metric === "CPTI" ? Math.min(...data) : Math.max(...data.map(Math.abs));
+  if (!buckets.size) fail(label + "没有可排序的数据。");
+  const groups = [...buckets].map(([product, items]) => {
+    const bases = metrics.map((metric, i) => {
+      const data = items.map(item => item.nums[i]);
+      return metric === "CPTI" ? Math.min(...data) : Math.max(...data.map(Math.abs));
+    });
+    return weights => {
+      const ranked = items.map(({name, nums, row}) => ({
+        name, row, score: nums.reduce((sum, x, i) => {
+          const part = metrics[i] === "CPTI" ? (x === 0 ? 1 : bases[i]/x) : (bases[i] ? x/bases[i] : 0);
+          return sum + weights[i]*part;
+        }, 0)
+      })).sort((a,b) => b.score - a.score);
+      const names = ranked.slice(0, scene ? ranked.length : 5).map(x => x.name).join(" > ");
+      return {label, key, scene, product, names, ranked, items, columns};
+    };
   });
+  const cell = heading.cell;
+  const prefix = heading.value.split(/[:：]/)[0];
+  const title = scene && (spuCol || key !== "一级场景" || rows.some(r=>[...r.cells.values()].some(c=>c.value==="二级场景")))
+    ? prefix.replace(/(?:[一二三]级)?场景表现/,label) : prefix;
+  const make = tag => cell.ownerDocument.createElementNS(cell.namespaceURI, tag);
   return weights => {
-    const ranked = items.map(({name, nums, row}) => ({
-      name, row, score: nums.reduce((sum, x, i) => {
-        const part = metrics[i] === "CPTI" ? (x === 0 ? 1 : bases[i]/x) : (bases[i] ? x/bases[i] : 0);
-        return sum + weights[i]*part;
-      }, 0)
-    })).sort((a,b) => b.score - a.score);
-    const names = ranked.slice(0, key === "一级场景" ? ranked.length : 5).map(x => x.name).join(" > ");
-    const line = heading.value.split(/[:：]/)[0] + "： " + names;
+    const results = groups.map(fn => fn(weights[scene ? 0 : 1]));
+    const line = title + "：" + results.map(r => (r.product ? "【"+r.product+"】" : " ") + r.names).join("\n");
     if (line.length > 32767) fail("排名文字超过 Excel 单元格长度上限。");
-    const cell = heading.cell;
+    if (style) {
+      cell.setAttribute("s",style);
+      const height = line.split("\n").reduce((h,l) => h+Math.ceil(l.replace(/[^\x00-\xff]/g,"xx").length/120)*23,0);
+      cell.parentNode.setAttribute("ht",String(Math.min(409,height)));
+      cell.parentNode.setAttribute("customHeight","1");
+    }
     cell.setAttribute("t", "inlineStr");
-    const make = tag => cell.ownerDocument.createElementNS(cell.namespaceURI, tag);
     const is = make("is"), t = make("t");
     t.textContent = line;
     is.append(t);
     cell.replaceChildren(is);
-    return {label, names, ranked, items, columns};
+    return results;
   };
+}
+
+async function sections(zip, rows) {
+  const blocks = [];
+  let heading;
+  rows.forEach((row,i) => {
+    const cells = [...row.cells.values()];
+    const title = cells.find(c=>/^(?:[①-⑳]|\d+[.、]?)?\s*(?:(?:[一二三]级)?场景|内容类型)表现\s*[:：]/.test(c.value));
+    if (title) {
+      if (blocks.length) blocks.at(-1).end = i;
+      heading = title;
+      return;
+    }
+    const key = cells.map(c=>clean(c.value)).find(v=>/^(?:[一二三]级场景|内容类型)$/.test(v));
+    if (key && heading) {
+      blocks.push({header:i, heading, key, end:rows.length});
+      heading = null;
+    }
+  });
+  if (!blocks.some(b=>b.key==="一级场景") || !blocks.some(b=>b.key==="内容类型"))
+    fail("请检查首张表的场景表现、内容类型表现标题及表头。");
+  const multi = blocks.length > 2 || blocks.some(b=>[...rows[b.header].cells.values()].some(c=>clean(c.value)==="SPU"));
+  const styles = multi ? await xml(zip,"xl/styles.xml") : null;
+  const groups = blocks.map(b=>{
+    let style;
+    if (styles) {
+      const list = all(styles,"cellXfs")[0];
+      const xf = list.children[Number(attr(b.heading.cell,"s") || 0)].cloneNode(true);
+      const alignment = all(xf,"alignment")[0] || styles.createElementNS(xf.namespaceURI,"alignment");
+      alignment.setAttribute("wrapText","1");
+      alignment.setAttribute("vertical","center");
+      if (!alignment.parentNode) xf.insertBefore(alignment,xf.firstChild);
+      xf.setAttribute("applyAlignment","1");
+      style = String([...list.children].findIndex(x=>x.isEqualNode(xf)));
+      if (style === "-1") {
+        style = String(list.children.length);
+        list.append(xf);
+        list.setAttribute("count",String(list.children.length));
+      }
+    }
+    return section(rows,b.header,b.end,b.heading,b.key,style);
+  });
+  if (styles) zip.file("xl/styles.xml",new XMLSerializer().serializeToString(styles));
+  return groups;
 }
 
 async function openBook(file) {
@@ -101,8 +161,7 @@ async function openBook(file) {
   const doc = await xml(zip, path);
   const shared = "xl/sharedStrings.xml";
   const rows = readRows(doc, zip.file(shared) ? await xml(zip, shared) : null);
-  const groups = [section(rows, "场景表现", "一级场景", ["GMV","ROI","I+TI","CPTI"]),
-                  section(rows, "内容类型表现", "内容类型", ["GMV","ROI"])];
+  const groups = await sections(zip, rows);
   return {zip, doc, path, groups, sheet:attr(first,"name"), name: file.name.slice(0,-5) + "-加权排序.xlsx"};
 }
 
@@ -127,14 +186,19 @@ async function calculate() {
     });
     const {zip, doc, path, groups, name} = current;
     el("preview").replaceChildren();
-    current.results = groups.map((group,i) => {
-      const result = group(weights[i]);
+    current.results = groups.flatMap(group => group(weights));
+    for (const result of current.results) {
       const b = document.createElement("b");
-      b.textContent = result.label;
+      b.textContent = result.label + (result.product ? " · "+result.product : "");
       el("preview").append(b, result.names);
-      return result;
-    });
+    }
     el("result").hidden = false;
+    const picker = el("product");
+    if (!picker.options.length) {
+      for (const p of new Set(current.results.map(r=>r.product)))
+        picker.add(new Option(p || "全部",p));
+    }
+    picker.parentElement.hidden = picker.options.length < 2;
     drawBoard();
     zip.file(path, new XMLSerializer().serializeToString(doc));
     const blob = await zip.generateAsync({type:"blob", compression:"DEFLATE",
@@ -158,6 +222,7 @@ async function select(file) {
     const book = await openBook(file);
     if (stamp !== version) return;
     current = book;
+    el("product").replaceChildren();
     el("heading").value = book.sheet + "-种草";
     calculate();
   } catch (e) {

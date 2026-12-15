@@ -67,6 +67,45 @@ const assert = require('node:assert/strict');
     await p.waitForSelector('#status:visible');
     assert.equal(await p.isVisible('#save'),false);
     assert.equal(requests,0);
+    if (process.argv[4]) {
+      const multi = process.argv[4];
+      await p.setInputFiles('#file:enabled',multi);
+      await p.waitForSelector('#png:visible');
+      await p.waitForSelector('#save:visible');
+      assert.equal(await p.locator('#preview b').count(),6);
+      for (const [name,count] of [['机能',23],['先锋',21]]) {
+        await p.selectOption('#product',name);
+        await p.waitForSelector('#png:visible');
+        assert.equal(await p.evaluate(()=>window.lines.filter(x=>x.startsWith('【')).length),count);
+        const pic = p.waitForEvent('download');
+        await p.click('#png');
+        await (await pic).saveAs(output+'.'+name+'.png');
+      }
+      const dl = p.waitForEvent('download');
+      await p.click('#save');
+      await (await dl).saveAs(output+'.multi.xlsx');
+      await p.setInputFiles('#file:enabled',output+'.multi.xlsx');
+      await p.waitForSelector('#save:visible');
+      assert.equal(await p.locator('#preview b').count(),6);
+      const third = await p.evaluate(async()=>{
+        const doc = current.doc.cloneNode(true);
+        const data = all(doc,"sheetData")[0];
+        const rows = all(data,"row");
+        const block = rows.slice(8,23).map(r=>r.cloneNode(true));
+        const cell = all(block[1],"c")[1];
+        cell.setAttribute("t","str");
+        all(cell,"v")[0].textContent = "三级场景";
+        data.insertBefore(block[0],rows[23]);
+        for(const r of block.slice(1)) data.insertBefore(r,rows[23]);
+        const groups = await sections(current.zip,readRows(doc,await xml(current.zip,"xl/sharedStrings.xml")));
+        return groups.flatMap(fn=>fn([[30,30,20,20],[70,30]])).map(r=>[r.key,r.names]);
+      });
+      assert.equal(third.length,8);
+      assert.equal(third[4][0],"三级场景");
+      assert.equal(third[4][1],third[2][1]);
+      assert.equal(third[5][1],third[3][1]);
+      console.log("PASS two products and three scene levels");
+    }
     if(live) await p.click('nav button');
     console.log('PASS import, ranking, download, reimport, weights, reset, invalid file, no workbook requests');
   } finally {await browser.close();}

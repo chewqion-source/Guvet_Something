@@ -42,15 +42,19 @@ function drawBoard() {
   el("chart").hidden = false;
   canvas.style.display = "none";
   try {
-    const [top,bottom] = current.results;
-    const scenes = cardData(top, top.ranked, true);
+    const product = el("product").value;
+    const results = current.results.filter(r=>r.product===product);
+    const bottom = results.find(r=>!r.scene);
+    const levels = results.filter(r=>r.scene).map(r=>({key:r.key, cards:cardData(r,r.ranked,true)}));
+    if (!levels.length || !bottom) throw Error("此 SPU 缺少场景或内容类型分组");
+    const scenes = levels[0].cards;
     const source = el("order").value === "source";
     const types = cardData(bottom, source ? bottom.items : bottom.ranked, false);
-    const title = el("heading").value.trim() || current.sheet;
-    const foot = "数据来源：" + current.sheet + "　|　" + scenes.length + " 个一级场景按加权排名　|　" +
+    const title = (el("heading").value.trim() || current.sheet) + (product ? " · "+product : "");
+    const foot = "数据来源：" + current.sheet + "　|　" + levels.map(l=>l.key+" "+l.cards.length+" 项").join("、") + "按加权排名　|　" +
       types.length + " 类内容按" + (source ? "原表顺序" : "加权排名") + "排列";
     note.textContent = foot + "。红星标记综合得分第一的场景。";
-    const rows = Math.ceil(scenes.length/3);
+    const rows = levels.reduce((n,l)=>n+Math.ceil(l.cards.length/3),0);
     const start = 603 + (rows-1)*416;
     const end = start + Math.ceil(types.length/4)*221 - 16;
     if (end > 16000) throw Error("内容过多，请分批生成图片");
@@ -89,23 +93,29 @@ function drawBoard() {
     }
     polygon([[26,145],[900,8],[1774,145]],"#ffd6d6");
     text(title,900,91,54,920);
-    side(161,start-204,"一级场景效率");
+
     side(start,end-start,"内容类型效率");
     const fmt = (n,d=2) => n.toLocaleString("en-US",{minimumFractionDigits:d,maximumFractionDigits:d});
     const money = n => "¥"+fmt(n);
     const pct = n => fmt(n*100)+"%";
     const costs = d => "CPTI："+money(d.cpti)+"   CPUV："+money(d.cpuv);
-    scenes.forEach((d,i)=>{
-      const count = Math.min(3,scenes.length);
-      const step = 1682/count, x = 109+i%count*step, y = 161+416*Math.floor(i/count);
-      box(x,y,step-17,399);
-      const center = x+(step-17)/2;
-      text("【"+d.name+"】",center,y+39,34,step-220);
-      const lines = ["花费："+money(d.cost),"消耗占比："+pct(d.share),"i+TI："+fmt(d.ti,0),
-        "i+TI占比："+pct(d.tiShare),"外溢UV："+fmt(d.uv,0),"外溢UV占比："+pct(d.uvShare),
-        costs(d),"淘宝星河GMV："+money(d.gmv),"淘宝星河ROI："+fmt(d.roi)];
-      lines.forEach((line,j)=>text(line,center,y+91+32*j,24,step-40));
-    });
+    let offset = 161;
+    for (const {key,cards} of levels) {
+      const h = Math.ceil(cards.length/3)*416;
+      side(offset,h-17,key+"效率");
+      cards.forEach((d,i)=>{
+        const count = Math.min(3,cards.length);
+        const step = 1682/count, x = 109+i%count*step, y = offset+416*Math.floor(i/count);
+        box(x,y,step-17,399);
+        const center = x+(step-17)/2;
+        text("【"+d.name+"】",center,y+39,34,step-220);
+        const lines = ["花费："+money(d.cost),"消耗占比："+pct(d.share),"i+TI："+fmt(d.ti,0),
+          "i+TI占比："+pct(d.tiShare),"外溢UV："+fmt(d.uv,0),"外溢UV占比："+pct(d.uvShare),
+          costs(d),"淘宝星河GMV："+money(d.gmv),"淘宝星河ROI："+fmt(d.roi)];
+        lines.forEach((line,j)=>text(line,center,y+91+32*j,24,step-40));
+      });
+      offset += h;
+    }
     types.forEach((d,i)=>{
       const x = 109+i%4*420, y = start+221*Math.floor(i/4);
       box(x,y,404,205);
@@ -130,5 +140,6 @@ function drawBoard() {
     note.textContent = "无法生成看板：" + error.message + "。仍可下载排名表。";
   }
 }
+document.getElementById("product").onchange = drawBoard;
 document.getElementById("order").onchange = drawBoard;
 document.getElementById("heading").oninput = drawBoard;

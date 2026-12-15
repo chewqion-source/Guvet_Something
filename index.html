@@ -28,6 +28,7 @@ output{display:block;margin:16px 0 24px;line-height:2;overflow-wrap:anywhere}out
 #chart input,select{font:inherit;padding:8px;border:1px solid #cfdcd1;border-radius:7px;max-width:100%;background:white;color:inherit}
 #chart label{max-width:100%}
 #chart p{font-size:13px;margin:8px 0}
+[hidden]{display:none!important}#preview{white-space:pre-line}
 </style>
 <header><nav><strong>guvet</strong><form action="/logout" method="post"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button>退出登录</button></form></nav></header>
 <main>
@@ -45,13 +46,13 @@ output{display:block;margin:16px 0 24px;line-height:2;overflow-wrap:anywhere}out
 <section>
 <div class="line"><h2>指标权重（%）</h2><button id="reset">恢复默认</button></div>
 <form id="weights" class="grid">
-<fieldset><legend>① 场景表现 · 全部场景</legend>
+<fieldset><legend>场景表现 · 各层级独立排序</legend>
 <label>GMV<input type="number" value="30"></label>
 <label>ROI<input type="number" value="30"></label>
 <label>i+TI<input type="number" value="20"></label>
 <label>CPTI<input type="number" value="20"></label>
 </fieldset>
-<fieldset><legend>② 内容类型表现 · 前 5 名</legend>
+<fieldset><legend>内容类型表现 · 每组前 5 名</legend>
 <label>GMV<input type="number" value="70"></label>
 <label>ROI<input type="number" value="30"></label>
 </fieldset>
@@ -64,6 +65,7 @@ output{display:block;margin:16px 0 24px;line-height:2;overflow-wrap:anywhere}out
 </section>
 <section id="chart" hidden>
 <div class="line">
+<label>产品 SPU<select id="product"></select></label>
 <label>看板标题<input id="heading" maxlength="48"></label>
 <label>内容类型顺序<select id="order"><option value="source">原表顺序（同示例）</option><option value="score">加权排名</option></select></label>
 <a id="png" hidden>下载高清 PNG</a>
