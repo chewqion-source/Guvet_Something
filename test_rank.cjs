@@ -20,12 +20,12 @@ const assert = require('node:assert/strict');
       });
       await p.goto('https://local.test/');
     }
-    await p.waitForSelector('#file',{state:'attached'});
+    await p.waitForSelector('#file:enabled',{state:'attached'});
     let requests = 0;
     p.on('request',r=>{if(r.url().startsWith('http')) requests++});
     const file = process.argv[2], output = process.argv[3];
     async function check(path) {
-      await p.setInputFiles('#file',path);
+      await p.setInputFiles('#file:enabled',path);
       await p.waitForSelector('#save:visible');
       const result = await p.textContent('#preview');
       assert.match(result,/社交 > 职场 > 户外/);
@@ -46,7 +46,7 @@ const assert = require('node:assert/strict');
     await p.waitForSelector('#save:visible');
     assert.match(await p.textContent('#preview'),/矩阵穿搭 > 多色穿搭/);
     await p.screenshot({path:output+'.png',fullPage:true});
-    await p.setInputFiles('#file',{name:'bad.xlsx',mimeType:'application/octet-stream',buffer:Buffer.from('bad')});
+    await p.setInputFiles('#file:enabled',{name:'bad.xlsx',mimeType:'application/octet-stream',buffer:Buffer.from('bad')});
     await p.waitForSelector('#status:visible');
     assert.equal(await p.isVisible('#save'),false);
     assert.equal(requests,0);

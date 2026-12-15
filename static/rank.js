@@ -160,6 +160,8 @@ async function select(file) {
     if (stamp === version) el("status").textContent = e.message;
   }
 }
+el("name").textContent = typeof JSZip === "undefined" ? "加载失败，请刷新页面" : "点击选择或拖入 Excel 文件";
+el("file").disabled = typeof JSZip === "undefined";
 el("file").onchange = e => { select(e.target.files[0]); e.target.value = ""; };
 el("drop").ondragover = e => {e.preventDefault(); el("drop").classList.add("active");};
 el("drop").ondragleave = () => el("drop").classList.remove("active");
