@@ -39,8 +39,11 @@ output{display:block;margin:16px 0 24px;line-height:2;overflow-wrap:anywhere}out
 #proof tr:first-child input{background:#e5f0ec;font-weight:600}
 #proof tr:first-child{position:sticky;top:0}
 #proof input.warn{background:#fff0cb}
-#analyse{background:#18593f;color:white}
-#shots img{max-width:100%;max-height:420px;display:block}
+#start,#analyse{background:#18593f;color:white}
+#shots{display:flex;gap:12px;overflow-x:auto;margin:12px 0}
+#shots img{max-width:100%;max-height:380px;display:block;object-fit:contain;border:1px solid #d2dfd6;border-radius:8px;flex:none;cursor:zoom-in}
+#shots img.full{max-width:none;max-height:none;cursor:zoom-out}
+#start:disabled{opacity:.6;cursor:wait}
 #ocrmsg{margin-top:8px;overflow-wrap:anywhere}
 </style>
 <header><nav><strong>guvet</strong><form action="/logout" method="post"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button>退出登录</button></form></nav></header>
@@ -57,11 +60,14 @@ output{display:block;margin:16px 0 24px;line-height:2;overflow-wrap:anywhere}out
 <button id="clip">粘贴表格截图 · Ctrl + V / ⌘ + V</button>
 <small>可分次粘贴场景和内容类型。请保留表头、完整数值和浅色网格线。图片只在本机识别。</small>
 <p id="ocrmsg" role="status"></p>
+<div id="images" hidden>
+<div id="shots"></div>
+<div class="line"><button id="start">开始分析</button><button id="discard">清空截图</button></div>
+</div>
 <div id="review" hidden>
-<details><summary>查看原图</summary><div id="shots"></div></details>
 <p>逐项核对识别结果，尤其是黄色单元格和百分比。点击单元格可修改。</p>
 <div id="proof"></div>
-<div class="line"><button id="analyse">确认并排序分析</button><button id="discard">清空截图</button></div>
+<div class="line"><button id="analyse">确认数据并生成排名</button></div>
 </div>
 <p id="status" role="alert"></p>
 </section>

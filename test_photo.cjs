@@ -26,7 +26,12 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('node:ass
     const dt=new DataTransfer();dt.items.add(file);
     document.dispatchEvent(new ClipboardEvent("paste",{clipboardData:dt}));
   },fs.readFileSync(process.argv[2]).toString("base64"));
-  await p.waitForFunction(()=>!document.getElementById("analyse").disabled);
+  await p.waitForSelector('#shots img');
+  await p.locator('#shots img').evaluate(img=>img.decode());
+  assert.equal(await p.isVisible('#review'),false);
+  assert.equal(await p.evaluate(()=>performance.getEntriesByType('resource').some(x=>x.name.includes('/static/ocr/'))),false);
+  await p.click('#start');
+  await p.waitForFunction(()=>!document.getElementById("start").disabled);
   console.log(await p.textContent("#ocrmsg"));
   assert.ok(await p.isVisible('#review'));
   const rows=await p.evaluate(()=>[...document.querySelectorAll('#proof tr')].map(r=>[...r.cells].map(c=>c.firstChild.value)));
@@ -47,12 +52,17 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('node:ass
   await (await save).saveAs(process.argv[3]+".xlsx");
   for(const name of ["机能","先锋"]){
     await p.selectOption("#product",name);
+    assert.equal(await p.inputValue('#heading'),'种草');
+    assert.ok(!(await p.textContent('#note')).includes('截图分析'));
+    await p.waitForSelector('#png:visible');
+    assert.equal(await p.getAttribute('#png','download'),'种草 · '+name+'.png');
     const png=p.waitForEvent("download");
     await p.click("#png");await (await png).saveAs(process.argv[3]+name+".png");
   }
   assert.deepEqual(sent,[]);
   await p.click('#discard');
   assert.equal(await p.isVisible('#save'),false);
+  assert.equal(await p.isVisible('#images'),false);
   if(process.env.GUVET_URL)await p.click('nav button');
   console.log('PASS paste, edit, validation, ranks, Excel, PNG, privacy');
  }finally{await browser.close();}

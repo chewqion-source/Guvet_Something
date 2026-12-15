@@ -50,8 +50,8 @@ function drawBoard() {
     const scenes = levels[0].cards;
     const source = el("order").value === "source";
     const types = cardData(bottom, source ? bottom.items : bottom.ranked, false);
-    const title = (el("heading").value.trim() || current.sheet) + (product ? " · "+product : "");
-    const foot = "数据来源：" + current.sheet + "　|　" + levels.map(l=>l.key+" "+l.cards.length+" 项").join("、") + "按加权排名　|　" +
+    const title = (el("heading").value.trim() || (current.fromImage ? "种草" : current.sheet)) + (product ? " · "+product : "");
+    const foot = (current.fromImage ? "" : "数据来源：" + current.sheet + "　|　") + levels.map(l=>l.key+" "+l.cards.length+" 项").join("、") + "按加权排名　|　" +
       types.length + " 类内容按" + (source ? "原表顺序" : "加权排名") + "排列";
     note.textContent = foot + "。红星标记综合得分第一的场景。";
     const rows = levels.reduce((n,l)=>n+Math.ceil(l.cards.length/3),0);

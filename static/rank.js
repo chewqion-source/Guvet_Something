@@ -222,9 +222,10 @@ async function select(file, fromImage=false) {
   try {
     const book = await openBook(file);
     if (stamp !== version) return;
+    book.fromImage = fromImage;
     current = book;
     el("product").replaceChildren();
-    el("heading").value = book.sheet + "-种草";
+    el("heading").value = fromImage ? "种草" : book.sheet + "-种草";
     calculate();
   } catch (e) {
     if (stamp === version) el("status").textContent = e.message;

@@ -162,7 +162,7 @@ async function imageWorkbook(blocks){
   zip.file("_rels/.rels",relations([["officeDocument","xl/workbook.xml"]]));
   zip.file("xl/_rels/workbook.xml.rels",relations([["worksheet","worksheets/sheet1.xml"],["styles","styles.xml"]]));
   zip.file("[Content_Types].xml",'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>'+["workbook","worksheets/sheet1","styles"].map((p,i)=>'<Override PartName="/xl/'+p+'.xml" ContentType="'+kind+["sheet.main","worksheet","styles"][i]+'+xml"/>').join("")+'</Types>');
-  zip.file("xl/workbook.xml",'<workbook xmlns="'+ns+'" xmlns:r="'+rel+'"><sheets><sheet name="截图分析" sheetId="1" r:id="rId1"/></sheets></workbook>');
+  zip.file("xl/workbook.xml",'<workbook xmlns="'+ns+'" xmlns:r="'+rel+'"><sheets><sheet name="表格数据" sheetId="1" r:id="rId1"/></sheets></workbook>');
   zip.file("xl/styles.xml",'<styleSheet xmlns="'+ns+'"><fonts count="2"><font><sz val="11"/><name val="微软雅黑"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="微软雅黑"/></font></fonts><fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>'+["FF3061BF","FFE5EDF9"].map(rgb=>'<fill><patternFill patternType="solid"><fgColor rgb="'+rgb+'"/></patternFill></fill>').join("")+'</fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="5">'+[0,0,0,10,4].map((n,i)=>'<xf xfId="0" numFmtId="'+n+'" fontId="'+(i===1?1:0)+'" fillId="'+(i===1?2:i===2?3:0)+'" borderId="0" applyFont="1" applyFill="1" applyNumberFormat="1" applyAlignment="1"><alignment vertical="center" wrapText="'+(i===1?1:0)+'"/></xf>').join("")+'</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>');
   const rows=[],merges=[];
   const letter=i=>String.fromCharCode(65+i);
@@ -178,10 +178,11 @@ async function imageWorkbook(blocks){
     body.forEach(row=>add(row,header.map((h,j)=>typeof row[j]!=="number"?0:h.endsWith("占比")?3:4),21));
   });
   zip.file("xl/worksheets/sheet1.xml",'<worksheet xmlns="'+ns+'"><cols><col min="1" max="2" width="29" customWidth="1"/><col min="3" max="12" width="21" customWidth="1"/></cols><sheetData>'+rows.join("")+'</sheetData><mergeCells count="'+merges.length+'">'+merges.join("")+'</mergeCells></worksheet>');
-  return new File([await zip.generateAsync({type:"blob"})],"截图分析.xlsx");
+  return new File([await zip.generateAsync({type:"blob"})],"表格数据.xlsx");
 }
 
 let photoId=0;
+const pending=[];
 function invalidate(){
   current=null;
   version++;
@@ -189,6 +190,9 @@ function invalidate(){
 }
 function resetImages(){
   photoId++;
+  pending.length=0;
+  el("images").hidden=true;
+  el("start").disabled=false;
   for(const img of el("shots").children)URL.revokeObjectURL(img.src);
   el("shots").replaceChildren();
   el("proof").replaceChildren();
@@ -270,31 +274,49 @@ function verified(){
   if(!blocks.has("一级场景")||!blocks.has("内容类型"))fail("请继续粘贴，至少需要一级场景和内容类型两张表。");
   return ["一级场景","二级场景","三级场景","内容类型"].map(k=>blocks.get(k)).filter(Boolean);
 }
-async function pastePhoto(file){
-  if(el("analyse").disabled){el("ocrmsg").textContent="请等待当前识别完成。";return;}
-  const stamp=++photoId;
+function pastePhoto(file){
+  if(el("start").disabled)return;
   invalidate();
+  photoId++;
+  pending.push(file);
+  const preview=new Image();
+  preview.src=URL.createObjectURL(file);
+  preview.alt="表格截图 "+(el("shots").childElementCount+1);
+  preview.onclick=()=>preview.classList.toggle("full");
+  el("shots").append(preview);
+  el("images").hidden=el("start").hidden=false;
+  el("shots").scrollLeft=el("shots").scrollWidth;
+  preview.onload=()=>{el("shots").scrollLeft=el("shots").scrollWidth;};
+  el("review").hidden=true;
   el("name").textContent="点击选择或拖入 Excel 文件";
-  el("analyse").disabled=true;
+  el("ocrmsg").textContent="待分析 "+pending.length+" 张。点击图片可放大，确认后点击「开始分析」。";
+}
+el("start").onclick=async()=>{
+  if(!pending.length||el("start").disabled)return;
+  const stamp=++photoId,totalFiles=pending.length;
+  el("start").disabled=true;
   el("ocrmsg").textContent="正在准备本地识别，首次加载约 22 MB…";
   try{
-    const img=await createImageBitmap(file);
-    const rows=await recognize(img,(n,total)=>{
-      if(stamp!==photoId)throw Error("已取消");
-      el("ocrmsg").textContent="正在本机识别 "+Math.round(n/total*100)+"%";
-    });
-    img.close();
-    if(stamp!==photoId)return;
-    renderProof(rows);
-    const preview=new Image();
-    preview.src=URL.createObjectURL(file);
-    el("shots").append(preview);
+    while(pending.length){
+      const img=await createImageBitmap(pending[0]);
+      try{
+        if(stamp!==photoId)return;
+        const rows=await recognize(img,(n,total)=>{
+          if(stamp!==photoId)throw Error("已取消");
+          el("ocrmsg").textContent="正在识别第 "+(totalFiles-pending.length+1)+" / "+totalFiles+" 张 · "+Math.round(n/total*100)+"%";
+        });
+        if(stamp!==photoId)return;
+        renderProof(rows);
+        pending.shift();
+      }finally{img.close();}
+    }
+    el("start").hidden=true;
     el("review").hidden=false;
     el("ocrmsg").textContent="已识别 "+el("proof").querySelectorAll("table").length+" 个区块，共 "+
       el("proof").querySelectorAll("tr:not(:first-child)").length+" 行明细。按标准模板列序读取，请核对表头与原图。";
   }catch(e){if(stamp===photoId)el("ocrmsg").textContent="识别失败："+e.message;}
-  finally{if(stamp===photoId)el("analyse").disabled=false;}
-}
+  finally{if(stamp===photoId)el("start").disabled=false;}
+};
 document.addEventListener("paste",event=>{
   const file=Array.from(event.clipboardData.files).find(f=>f.type.startsWith("image/"));
   if(file){event.preventDefault();pastePhoto(file);}
