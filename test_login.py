@@ -20,7 +20,7 @@ with c.session_transaction() as s:
 assert c.post("/login", data=data).status_code == 401
 data["password"] = "trial"
 assert c.post("/login", data=data).status_code == 303
-assert b"<h1>guvet" in c.get("/").data
+assert b"/static/rank.js" in c.get("/").data
 assert c.post("/logout").status_code == 403
 cookie = c.get_cookie("__Host-guvet")
 with c.session_transaction() as s:

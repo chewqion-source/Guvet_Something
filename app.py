@@ -19,7 +19,7 @@ sessions = OrderedDict()
 @app.after_request
 def headers(response):
     response.headers["Cache-Control"] = "no-store"
-    response.headers["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'"
+    response.headers["Content-Security-Policy"] = "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'"
     response.headers["X-Content-Type-Options"] = "nosniff"
     return response
 
