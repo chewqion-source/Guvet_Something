@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>登录 · guvet</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100svh;display:grid;place-items:center;background:#f5f6f1;color:#192e27;font:15px system-ui,sans-serif}
+main{width:min(410px,92vw);padding:clamp(24px,6vw,44px);background:white;border:1px solid #e1e6df;border-radius:22px;box-shadow:0 18px 60px #1837220b}
+strong{font-size:30px;letter-spacing:-1.6px}
+strong:after{content:".";color:#6ab085}
+h1{font-size:22px;margin:34px 0 24px}
+label{display:block;margin:18px 0 8px;font-weight:500}
+input,button{width:100%;font:inherit;padding:13px;border:1px solid #ccd5cd;border-radius:10px}
+input:focus{outline:3px solid #ddede2;border-color:#276047}
+button{margin-top:26px;background:#19583f;color:white;cursor:pointer;font-weight:600}
+button:hover{background:#103f2e}
+p{color:#ad392d}
+</style>
+<main>
+<strong>guvet</strong>
+<h1>登录你的账户</h1>
+<form method="post" action="/login">
+<input type="hidden" name="csrf" value="{{ session.csrf }}">
+<label for="user">用户名</label>
+<input id="user" name="username" autocomplete="username" required>
+<label for="pass">密码</label>
+<input id="pass" name="password" type="password" autocomplete="current-password" required>
+{% if error %}<p role="alert">用户名或密码错误，请重试。</p>{% endif %}
+<button>登录</button>
+</form>
+</main>
+</html>

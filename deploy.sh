@@ -1,42 +1,61 @@
-#!/usr/bin/env bash
+#!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")"
-
-command -v python3 >/dev/null
-sudo -v
-if ! sudo systemctl is-active --quiet guvet-web; then
-  if sudo ss -H -ltn 'sport = :8080' | grep -q .; then
-    echo 'Port 8080 is occupied. Review the listener before deploying:' >&2
-    sudo ss -ltnp 'sport = :8080'
-    exit 1
-  fi
-fi
-
-sudo install -d -m 755 /var/www/guvet
-sudo install -m 644 index.html /var/www/guvet/index.html
-python_path="$(command -v python3)"
-sudo tee /etc/systemd/system/guvet-web.service >/dev/null <<EOF
+test "$(id -u)" = 0
+test -s /etc/guvet/hash
+nginx -t -c "$PWD/nginx.conf"
+dest=/var/www/guvet
+install -d "$dest"
+install -m644 app.py login.html index.html nginx.conf "$dest/"
+python3 -m venv /opt/guvet-runtime
+/opt/guvet-runtime/bin/pip install -q -r requirements.txt
+cd /etc/systemd/system
+cat >guvet-web.service <<'EOF'
 [Unit]
-Description=Guvet test page on port 8080
+Description=Guvet login
 After=network.target
-
 [Service]
 User=www-data
-Group=www-data
-ExecStart=${python_path} -m http.server 8080 --bind 0.0.0.0 --directory /var/www/guvet
+WorkingDirectory=/var/www/guvet
+Environment=GUVET_HASH=/etc/guvet/hash
+ExecStart=/opt/guvet-runtime/bin/gunicorn -w 1 -b 127.0.0.1:18081 app:app
 Restart=on-failure
-RestartSec=3
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=true
-
 [Install]
 WantedBy=multi-user.target
 EOF
-sudo systemctl daemon-reload
-sudo systemctl enable guvet-web
-sudo systemctl restart guvet-web
-curl --fail --silent --show-error --retry 5 --retry-connrefused --retry-delay 1 http://127.0.0.1:8080/
-echo
-echo 'Deployed. Allow inbound TCP 8080 in the cloud firewall to access the page.'
+cat >guvet-edge.service <<'EOF'
+[Unit]
+Description=Guvet HTTPS
+After=network.target guvet-web.service
+[Service]
+ExecStart=/usr/sbin/nginx -c /var/www/guvet/nginx.conf -g "daemon off;"
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=on-failure
+[Install]
+WantedBy=multi-user.target
+EOF
+cat >guvet-renew.service <<'EOF'
+[Unit]
+Description=Renew Guvet TLS certificate
+[Service]
+Type=oneshot
+ExecStart=/opt/guvet-certbot/bin/certbot renew --cert-name 150.158.133.102 --deploy-hook "systemctl reload guvet-edge"
+EOF
+cat >guvet-renew.timer <<'EOF'
+[Unit]
+Description=Check Guvet certificate twice daily
+[Timer]
+OnCalendar=*-*-* 03,15:00:00
+Persistent=true
+[Install]
+WantedBy=timers.target
+EOF
+systemctl daemon-reload
+systemctl enable guvet-web guvet-edge guvet-renew.timer
+systemctl restart guvet-web
+systemctl restart guvet-edge guvet-renew.timer
+curl -fsS --retry 6 --retry-connrefused --retry-delay 1 --connect-to 150.158.133.102:8080:127.0.0.1:8080 https://150.158.133.102:8080/login >/dev/null

@@ -1,35 +1,7 @@
 # guvet
 
-A static test page displaying `guvet`.
+Single admin login on https://150.158.133.102:8080/. Sessions last up to eight hours and end on worker restart. Keep one synchronous Gunicorn worker for in-memory revocation.
 
-## Local preview
+Requires Ubuntu, nginx binary, python3-venv, standalone Certbot in /opt/guvet-certbot with the IP certificate installed, port 80 for renewal and 8080 for users. Store only a Werkzeug password hash at /etc/guvet/hash (root:www-data, 0640). Restart guvet-web after rotation.
 
-```bash
-python3 -m http.server 8080 --directory .
-```
-
-## Deploy to Ubuntu
-
-Requires Git, Python 3, systemd, and sudo. The script installs only the page into
-`/var/www/guvet`, starts the `guvet-web` service on port 8080, and enables startup
-after reboot. It stops if another service already occupies port 8080.
-
-```bash
-git clone https://github.com/chewqion-source/Guvet_Something.git
-cd Guvet_Something
-bash deploy.sh
-```
-
-Allow inbound TCP 8080 in the Tencent Cloud security group. If UFW is active,
-allow TCP 8080 there as well. Visit http://150.158.133.102:8080/ using HTTP.
-This Python server is intended for the test page.
-
-## Update
-
-Commit and push changes to GitHub before deploying. On the server:
-
-```bash
-cd ~/Guvet_Something
-git pull --ff-only origin main
-bash deploy.sh
-```
+Install requirements in a virtual environment and run python test_login.py, bash -n deploy.sh and sudo nginx -t -c "$PWD/nginx.conf". Commit and push main, verify remote HEAD, then run sudo bash deploy.sh. Check guvet-web, guvet-edge and guvet-renew.timer and verify public login and logout.
