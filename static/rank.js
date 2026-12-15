@@ -60,7 +60,7 @@ function section(rows, label, key, metrics) {
         fail(col + row.num + " 的 " + metrics[i] + " 无有效数值，请检查数据或在 Excel 中重算并保存。");
       return num;
     });
-    items.push({name, nums});
+    items.push({name, nums, row});
   }
   if (!items.length) fail(label + "没有可排序的数据。");
   const bases = metrics.map((metric, i) => {
@@ -68,8 +68,8 @@ function section(rows, label, key, metrics) {
     return metric === "CPTI" ? Math.min(...data) : Math.max(...data.map(Math.abs));
   });
   return weights => {
-    const ranked = items.map(({name, nums}) => ({
-      name, score: nums.reduce((sum, x, i) => {
+    const ranked = items.map(({name, nums, row}) => ({
+      name, row, score: nums.reduce((sum, x, i) => {
         const part = metrics[i] === "CPTI" ? (x === 0 ? 1 : bases[i]/x) : (bases[i] ? x/bases[i] : 0);
         return sum + weights[i]*part;
       }, 0)
@@ -84,7 +84,7 @@ function section(rows, label, key, metrics) {
     t.textContent = line;
     is.append(t);
     cell.replaceChildren(is);
-    return {label, names};
+    return {label, names, ranked, items, columns};
   };
 }
 
@@ -103,11 +103,12 @@ async function openBook(file) {
   const rows = readRows(doc, zip.file(shared) ? await xml(zip, shared) : null);
   const groups = [section(rows, "场景表现", "一级场景", ["GMV","ROI","I+TI","CPTI"]),
                   section(rows, "内容类型表现", "内容类型", ["GMV","ROI"])];
-  return {zip, doc, path, groups, name: file.name.slice(0,-5) + "-加权排序.xlsx"};
+  return {zip, doc, path, groups, sheet:attr(first,"name"), name: file.name.slice(0,-5) + "-加权排序.xlsx"};
 }
 
 let current, version = 0, url;
 function clearResult() {
+  clearBoard();
   if (url) URL.revokeObjectURL(url);
   el("save").hidden = el("result").hidden = true;
   el("save").removeAttribute("href");
@@ -126,13 +127,15 @@ async function calculate() {
     });
     const {zip, doc, path, groups, name} = current;
     el("preview").replaceChildren();
-    groups.forEach((group,i) => {
+    current.results = groups.map((group,i) => {
       const result = group(weights[i]);
       const b = document.createElement("b");
       b.textContent = result.label;
       el("preview").append(b, result.names);
+      return result;
     });
     el("result").hidden = false;
+    drawBoard();
     zip.file(path, new XMLSerializer().serializeToString(doc));
     const blob = await zip.generateAsync({type:"blob", compression:"DEFLATE",
       mimeType:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
@@ -155,6 +158,7 @@ async function select(file) {
     const book = await openBook(file);
     if (stamp !== version) return;
     current = book;
+    el("heading").value = book.sheet + "-种草";
     calculate();
   } catch (e) {
     if (stamp === version) el("status").textContent = e.message;

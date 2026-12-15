@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Excel 加权排序 · guvet</title>
+<title>Excel 加权排序与看板 · guvet</title>
 <style>
 *{box-sizing:border-box}body{margin:0;color:#173c32;background:#f5f7f3;font:15px/1.6 system-ui,sans-serif}
 header{background:white;border-bottom:1px solid #e1e8df}nav,main{width:min(94%,960px);margin:auto}
@@ -23,11 +23,16 @@ input[type=number]{width:78px;padding:9px;border:1px solid #cfdcd1;border-radius
 #status{margin-top:12px;color:#99411b}#status:empty{display:none}
 output{display:block;margin:16px 0 24px;line-height:2;overflow-wrap:anywhere}output b{display:block;color:#5a7367;font-size:14px}
 @media(max-width:760px){.grid{grid-template-columns:1fr;gap:12px}section{padding:16px}main{padding:24px 0}h1{font-size:25px}input[type=number]{width:66px}}
+#board{width:100%;display:block;margin-top:18px}
+#chart .line{flex-wrap:wrap}
+#chart input,select{font:inherit;padding:8px;border:1px solid #cfdcd1;border-radius:7px;max-width:100%;background:white;color:inherit}
+#chart label{max-width:100%}
+#chart p{font-size:13px;margin:8px 0}
 </style>
 <header><nav><strong>guvet</strong><form action="/logout" method="post"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button>退出登录</button></form></nav></header>
 <main>
-<h1>Excel 加权排序</h1>
-<p>自动在首张工作表的两个标题后写入排名，保留明细原顺序。</p>
+<h1>Excel 加权排序与看板</h1>
+<p>导入首张工作表，生成场景和内容类型看板，可下载 PNG 和排名表。</p>
 <section>
 <div id="drop">
 <svg width="40" height="40" viewBox="0 0 40 40" stroke="#24694c" stroke-width="2" fill="none"><rect x="5" y="4" width="30" height="32" rx="5"/><path d="M5 14h30M5 24h30M16 14v22M25 14v22"/></svg>
@@ -57,7 +62,17 @@ output{display:block;margin:16px 0 24px;line-height:2;overflow-wrap:anywhere}out
 <h2>排序预览</h2><output id="preview"></output>
 <a id="save" hidden>下载处理后的 Excel</a>
 </section>
+<section id="chart" hidden>
+<div class="line">
+<label>看板标题<input id="heading" maxlength="48"></label>
+<label>内容类型顺序<select id="order"><option value="source">原表顺序（同示例）</option><option value="score">加权排名</option></select></label>
+<a id="png" hidden>下载高清 PNG</a>
+</div>
+<p id="note"></p>
+<canvas id="board" aria-label="一级场景与内容类型效率看板"></canvas>
+</section>
 </main>
 <script src="/static/jszip.min.js"></script>
+<script src="/static/board.js"></script>
 <script src="/static/rank.js"></script>
 </html>

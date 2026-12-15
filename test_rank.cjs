@@ -8,6 +8,12 @@ const assert = require('node:assert/strict');
     p.setDefaultTimeout(7000);
     p.on('pageerror', e=>console.error(e.message));
     const live = process.env.GUVET_URL;
+    await p.addInitScript(()=>{
+      const ctx = CanvasRenderingContext2D.prototype;
+      const write = ctx.fillText, clear = ctx.fillRect;
+      ctx.fillRect = function(...args){window.lines=[];return clear.apply(this,args)};
+      ctx.fillText = function(...args){window.lines.push(args[0]);return write.apply(this,args)};
+    });
     if (live) {
       await p.goto(live);
       await p.fill('#user','admin');
@@ -32,6 +38,17 @@ const assert = require('node:assert/strict');
       assert.match(result,/矩阵穿搭 > 多色穿搭 > 开箱测评-矩阵 > 户外穿搭\/旅行 > 开箱测评\/好物口播/);
     }
     await check(file);
+    await p.waitForSelector('#png:visible');
+    const lines = await p.evaluate(()=>window.lines);
+    fs.writeFileSync(output+'.json',JSON.stringify(lines));
+    assert.equal(lines.filter(x=>x.startsWith('【')).length,25);
+    assert.ok(lines.includes('淘宝星河GMV：¥388,789,596.77'));
+    const png = p.waitForEvent('download');
+    await p.click('#png');
+    await (await png).saveAs(output+'.board.png');
+    await p.selectOption('#order','score');
+    assert.equal(await p.evaluate(()=>window.lines.filter(x=>x.startsWith('【'))[3]),'【矩阵穿搭】');
+    await p.selectOption('#order','source');
     const download = p.waitForEvent('download');
     await p.click('#save');
     await (await download).saveAs(output);
