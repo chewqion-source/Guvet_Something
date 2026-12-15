@@ -7,7 +7,9 @@ nginx -t -c "$PWD/nginx.conf"
 dest=/var/www/guvet
 install -d "$dest"
 install -d "$dest/static"
-install -m644 static/rank.js static/board.js static/jszip.min.js static/JSZip-LICENSE.txt "$dest/static/"
+install -d "$dest/static/ocr"
+install -m644 static/ocr/* "$dest/static/ocr/"
+install -m644 static/photo.js static/rank.js static/board.js static/jszip.min.js static/JSZip-LICENSE.txt "$dest/static/"
 install -m644 app.py login.html index.html nginx.conf "$dest/"
 python3 -m venv /opt/guvet-runtime
 /opt/guvet-runtime/bin/pip install -q -r requirements.txt

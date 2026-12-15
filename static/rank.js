@@ -211,8 +211,9 @@ async function calculate() {
     if (stamp === version) el("status").textContent = e.message;
   }
 }
-async function select(file) {
+async function select(file, fromImage=false) {
   if (!file) return;
+  if (!fromImage) resetImages();
   const stamp = ++version;
   current = null;
   clearResult();

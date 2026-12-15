@@ -29,6 +29,19 @@ output{display:block;margin:16px 0 24px;line-height:2;overflow-wrap:anywhere}out
 #chart label{max-width:100%}
 #chart p{font-size:13px;margin:8px 0}
 [hidden]{display:none!important}#preview{white-space:pre-line}
+#clip{margin:15px 0 5px;border:1px dashed #8fad9a;width:100%;padding:15px}
+#clip:focus{outline:2px solid #19583f}
+#proof{max-height:390px;overflow:auto;margin:14px 0}
+#proof table{border-collapse:collapse;margin-bottom:14px}
+#proof td{padding:0;border:1px solid #d2dfd6}
+#proof input{border:none;font:14px system-ui;padding:9px;width:146px;color:inherit}
+#proof td:first-child input{width:190px}
+#proof tr:first-child input{background:#e5f0ec;font-weight:600}
+#proof tr:first-child{position:sticky;top:0}
+#proof input.warn{background:#fff0cb}
+#analyse{background:#18593f;color:white}
+#shots img{max-width:100%;max-height:420px;display:block}
+#ocrmsg{margin-top:8px;overflow-wrap:anywhere}
 </style>
 <header><nav><strong>guvet</strong><form action="/logout" method="post"><input type="hidden" name="csrf" value="{{ session.csrf }}"><button>退出登录</button></form></nav></header>
 <main>
@@ -40,6 +53,15 @@ output{display:block;margin:16px 0 24px;line-height:2;overflow-wrap:anywhere}out
 <b id="name">正在加载 Excel 工具…</b>
 <small>仅支持 .xlsx · 最大 20 MB · 文件仅在本机处理</small>
 <input type="file" disabled id="file" aria-label="选择 Excel 文件" accept=".xlsx">
+</div>
+<button id="clip">粘贴表格截图 · Ctrl + V / ⌘ + V</button>
+<small>可分次粘贴场景和内容类型。请保留表头、完整数值和浅色网格线。图片只在本机识别。</small>
+<p id="ocrmsg" role="status"></p>
+<div id="review" hidden>
+<details><summary>查看原图</summary><div id="shots"></div></details>
+<p>逐项核对识别结果，尤其是黄色单元格和百分比。点击单元格可修改。</p>
+<div id="proof"></div>
+<div class="line"><button id="analyse">确认并排序分析</button><button id="discard">清空截图</button></div>
 </div>
 <p id="status" role="alert"></p>
 </section>
@@ -77,4 +99,5 @@ output{display:block;margin:16px 0 24px;line-height:2;overflow-wrap:anywhere}out
 <script src="/static/jszip.min.js"></script>
 <script src="/static/board.js"></script>
 <script src="/static/rank.js"></script>
+<script src="/static/photo.js"></script>
 </html>
