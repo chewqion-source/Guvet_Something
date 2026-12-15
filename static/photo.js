@@ -173,7 +173,7 @@ async function imageWorkbook(blocks){
   blocks.forEach(({key,header,body},i)=>{
     const n=rows.length+1;
     merges.push('<mergeCell ref="A'+n+':'+letter(header.length-1)+n+'"/>');
-    add(["①②③④"[i]+" "+key+"表现："],[1],42);
+    add([(i<20?String.fromCodePoint(9312+i):(i+1)+"、")+" "+(sceneKey(key)?sceneLabel(key):"内容类型表现")+"："],[1],42);
     add(header,header.map(()=>2),24);
     body.forEach(row=>add(row,header.map((h,j)=>typeof row[j]!=="number"?0:h.endsWith("占比")?3:4),21));
   });
@@ -212,7 +212,8 @@ function renderProof(rows){
     if(header){
       const scene=row.length>=11;
       if(![6,7,11,12].includes(row.length))fail("请保留原模板的列和完整表头。");
-      const key=scene?((label.match(/[一二三]/)?.[0]||"一二三"[sceneCount]||"一")+"级场景"):"内容类型";
+      const fallback="一二三四五六七八九十"[sceneCount]||String(sceneCount+1);
+      const key=scene?(sceneKey(label)?clean(label):fallback+"级场景"):"内容类型";
       if(scene)sceneCount++;
       for(const [i,h] of row.entries()){
         const recognized=clean(h);
@@ -224,7 +225,7 @@ function renderProof(rows){
       table=document.createElement("table");
       fragment.append(table);
     }
-    if(!table)fail("请保留一级场景、二级场景或内容类型的表头。");
+    if(!table)fail("请保留各级场景或内容类型的表头。");
     const tr=table.insertRow();
     const cols=table.rows[0].cells;
     if(!header&&values.length>cols.length)fail("列数不一致，请检查网格线和截图范围。");
@@ -252,7 +253,7 @@ function verified(){
   for(const table of el("proof").querySelectorAll("table")){
     const [header,...data]=Array.from(table.rows,r=>Array.from(r.cells,c=>c.firstChild.value.trim()));
     const start=header[0]==="SPU"?2:1,key=header[start-1];
-    if(!(header.length>=11?/^[一二三]级场景$/:/^内容类型$/).test(key))fail("请检查场景层级或内容类型表头。");
+    if(header.length>=11 ? !sceneKey(key) : key!=="内容类型")fail("请检查场景层级或内容类型表头。");
     if(!blocks.has(key))blocks.set(key,{key,header,body:[]});
     const block=blocks.get(key);
     if(header.length!==block.header.length)fail(key+"分组的列数不一致。");
@@ -271,8 +272,9 @@ function verified(){
       block.body.push(row);
     });
   }
-  if(!blocks.has("一级场景")||!blocks.has("内容类型"))fail("请继续粘贴，至少需要一级场景和内容类型两张表。");
-  return ["一级场景","二级场景","三级场景","内容类型"].map(k=>blocks.get(k)).filter(Boolean);
+  const scenes=[...blocks.values()].filter(block=>sceneKey(block.key));
+  if(!scenes.length)fail("请继续粘贴包含场景表头的截图。");
+  return scenes.concat(blocks.get("内容类型")||[]);
 }
 function pastePhoto(file){
   if(el("start").disabled)return;

@@ -46,13 +46,14 @@ function drawBoard() {
     const results = current.results.filter(r=>r.product===product);
     const bottom = results.find(r=>!r.scene);
     const levels = results.filter(r=>r.scene).map(r=>({key:r.key, cards:cardData(r,r.ranked,true)}));
-    if (!levels.length || !bottom) throw Error("此 SPU 缺少场景或内容类型分组");
+    if (!levels.length) throw Error("此 SPU 缺少场景分组");
+    el("order").parentElement.hidden = !bottom;
     const scenes = levels[0].cards;
     const source = el("order").value === "source";
-    const types = cardData(bottom, source ? bottom.items : bottom.ranked, false);
+    const types = bottom ? cardData(bottom, source ? bottom.items : bottom.ranked, false) : [];
     const title = (el("heading").value.trim() || (current.fromImage ? "种草" : current.sheet)) + (product ? " · "+product : "");
-    const foot = (current.fromImage ? "" : "数据来源：" + current.sheet + "　|　") + levels.map(l=>l.key+" "+l.cards.length+" 项").join("、") + "按加权排名　|　" +
-      types.length + " 类内容按" + (source ? "原表顺序" : "加权排名") + "排列";
+    const foot = (current.fromImage ? "" : "数据来源：" + current.sheet + "　|　") + levels.map(l=>l.key+" "+l.cards.length+" 项").join("、") + "按加权排名" + (bottom ? "　|　" +
+      types.length + " 类内容按" + (source ? "原表顺序" : "加权排名") + "排列" : "");
     note.textContent = foot + "。红星标记综合得分第一的场景。";
     const rows = levels.reduce((n,l)=>n+Math.ceil(l.cards.length/3),0);
     const start = 603 + (rows-1)*416;
@@ -89,12 +90,12 @@ function drawBoard() {
     }
     function side(y,h,label) {
       box(26,y,64,h,"#2577b9");
-      [...label].forEach((c,i)=>text(c,58,y+38+i*37,31,54,"white"));
+      [...label].forEach((c,i)=>text(c,58,y+38+i*Math.min(37,(h-70)/label.length),31,54,"white"));
     }
     polygon([[26,145],[900,8],[1774,145]],"#ffd6d6");
     text(title,900,91,54,920);
 
-    side(start,end-start,"内容类型效率");
+    if(bottom) side(start,end-start,"内容类型效率");
     const fmt = (n,d=2) => n.toLocaleString("en-US",{minimumFractionDigits:d,maximumFractionDigits:d});
     const money = n => "¥"+fmt(n);
     const pct = n => fmt(n*100)+"%";
@@ -102,7 +103,7 @@ function drawBoard() {
     let offset = 161;
     for (const {key,cards} of levels) {
       const h = Math.ceil(cards.length/3)*416;
-      side(offset,h-17,key+"效率");
+      side(offset,h-17,"场景表现"+(key==="场景"?"":key.replace("场景","")));
       cards.forEach((d,i)=>{
         const count = Math.min(3,cards.length);
         const step = 1682/count, x = 109+i%count*step, y = offset+416*Math.floor(i/count);

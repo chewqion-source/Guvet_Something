@@ -74,7 +74,7 @@ output{display:block;margin:16px 0 24px;line-height:2;overflow-wrap:anywhere}out
 <section>
 <div class="line"><h2>指标权重（%）</h2><button id="reset">恢复默认</button></div>
 <form id="weights" class="grid">
-<fieldset><legend>场景表现 · 各层级独立排序</legend>
+<fieldset><legend>场景表现 · 所有层级共用权重，分层排序</legend>
 <label>GMV<input type="number" value="30"></label>
 <label>ROI<input type="number" value="30"></label>
 <label>i+TI<input type="number" value="20"></label>
@@ -99,7 +99,7 @@ output{display:block;margin:16px 0 24px;line-height:2;overflow-wrap:anywhere}out
 <a id="png" hidden>下载高清 PNG</a>
 </div>
 <p id="note"></p>
-<canvas id="board" aria-label="一级场景与内容类型效率看板"></canvas>
+<canvas id="board" aria-label="场景表现与内容类型效率看板"></canvas>
 </section>
 </main>
 <script src="/static/jszip.min.js"></script>

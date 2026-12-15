@@ -31,9 +31,17 @@ function readRows(doc, strings) {
   });
 }
 
+// Both image and workbook imports classify by the dimension column.
+function sceneKey(text) {
+  return /^(?:第?(?:[零〇一二三四五六七八九十百千万两]+|[1-9]\d*)级)?场景$/.test(clean(text));
+}
+function sceneLabel(key) {
+  return key === "场景" ? "场景表现" : "场景表现（"+key+"）";
+}
+
 function section(rows, header, end, heading, key, style) {
-  const scene = key !== "内容类型";
-  const label = key + "表现";
+  const scene = sceneKey(key);
+  const label = scene ? sceneLabel(key) : "内容类型表现";
   const metrics = scene ? ["GMV","ROI","I+TI","CPTI"] : ["GMV","ROI"];
   const columns = [...rows[header].cells].map(([col, c]) => [col, clean(c.value)]);
   const keyCol = columns.find(([, name]) => name === key)[0];
@@ -82,8 +90,7 @@ function section(rows, header, end, heading, key, style) {
   });
   const cell = heading.cell;
   const prefix = heading.value.split(/[:：]/)[0];
-  const title = scene && (spuCol || key !== "一级场景" || rows.some(r=>[...r.cells.values()].some(c=>c.value==="二级场景")))
-    ? prefix.replace(/(?:[一二三]级)?场景表现/,label) : prefix;
+  const title = scene ? (prefix.match(/^(?:[①-⑳]|\d+[.、]?)?\s*/)[0] + label) : prefix;
   const make = tag => cell.ownerDocument.createElementNS(cell.namespaceURI, tag);
   return weights => {
     const results = groups.map(fn => fn(weights[scene ? 0 : 1]));
@@ -109,20 +116,20 @@ async function sections(zip, rows) {
   let heading;
   rows.forEach((row,i) => {
     const cells = [...row.cells.values()];
-    const title = cells.find(c=>/^(?:[①-⑳]|\d+[.、]?)?\s*(?:(?:[一二三]级)?场景|内容类型)表现\s*[:：]/.test(c.value));
+    const title = cells.find(c=>/^(?:[①-⑳]|\d+[.、]?)?\s*(?:(?:第?[零〇一二三四五六七八九十百千万两0-9０-９]+级)?场景|内容类型)表现(?:[（(][^）)]*[）)])?\s*[:：]/.test(c.value));
     if (title) {
       if (blocks.length) blocks.at(-1).end = i;
       heading = title;
       return;
     }
-    const key = cells.map(c=>clean(c.value)).find(v=>/^(?:[一二三]级场景|内容类型)$/.test(v));
+    const key = cells.map(c=>clean(c.value)).find(v=>sceneKey(v)||v==="内容类型");
     if (key && heading) {
       blocks.push({header:i, heading, key, end:rows.length});
       heading = null;
     }
   });
-  if (!blocks.some(b=>b.key==="一级场景") || !blocks.some(b=>b.key==="内容类型"))
-    fail("请检查首张表的场景表现、内容类型表现标题及表头。");
+  if (!blocks.some(b=>sceneKey(b.key)))
+    fail("请检查首张表的场景表现标题及场景层级表头。");
   const multi = blocks.length > 2 || blocks.some(b=>[...rows[b.header].cells.values()].some(c=>clean(c.value)==="SPU"));
   const styles = multi ? await xml(zip,"xl/styles.xml") : null;
   const groups = blocks.map(b=>{

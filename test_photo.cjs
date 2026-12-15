@@ -60,6 +60,17 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('node:ass
     await p.click("#png");await (await png).saveAs(process.argv[3]+name+".png");
   }
   assert.deepEqual(sent,[]);
+  const extra=await p.evaluate(async()=>{
+    const base=verified()[0];
+    const cases=["三级场景","四级场景","第5级场景","十一级场景"];
+    const workbook=await imageWorkbook(cases.map(key=>({...base,key,header:["SPU",key,...base.header.slice(2)]})));
+    const book=await openBook(workbook);
+    const results=book.groups.flatMap(fn=>fn([[30,30,20,20],[70,30]]));
+    return results.map(r=>[r.scene,r.label,r.names]);
+  });
+  assert.equal(extra.length,8);
+  assert.ok(extra.every(([scene,label,names])=>scene&&label.startsWith("场景表现")&&names==="社交 > 职场 > 户外"));
+  console.log("PASS scene-only levels 3, 4, 5 and 11");
   await p.click('#discard');
   assert.equal(await p.isVisible('#save'),false);
   assert.equal(await p.isVisible('#images'),false);
